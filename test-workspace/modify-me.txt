@@ -1,0 +1,5 @@
+original content line 1 (also changed)
+original content line 2 (CHANGED)
+original content line 3
+
+new line with trailing spaces   

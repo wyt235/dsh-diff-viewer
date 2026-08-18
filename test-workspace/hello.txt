@@ -1,0 +1,5 @@
+line 1: hello, world (v21 per-session check)
+line 2: this is a test file (updated)
+line 3: created by AI
+line 4: edited twice (final)
+line 5: added later
