@@ -50,7 +50,8 @@ if ($std) { Link "@standard-schema\spec" (Join-Path $std.FullName "node_modules\
 Write-Output "=== Compiling host (tsc) ==="
 $tsc = Join-Path $DSH_CHECKOUT "node_modules\.bin\tsc.cmd"
 if (-not (Test-Path $tsc)) { $tsc = Join-Path $DSH_CHECKOUT "node_modules\typescript\bin\tsc" }
-& $tsc -p tsconfig.json
+# tsconfig.host.json：只编译 src/index.ts（host），从源头避免 src/client 的 lib 副产物
+& $tsc -p tsconfig.host.json
 if ($LASTEXITCODE -ne 0) { throw "tsc failed: $LASTEXITCODE" }
 
 Write-Output "=== Bundling client (tsdown) ==="
