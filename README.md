@@ -2,6 +2,8 @@
 
 DSH 正式 bundle 插件：**按会话隔离**跟踪各会话 AI 通过 edit/write 工具对工作区的文件改动，提供**文件级聚合 diff**（基线 vs 当前，LCS 行级）与一键**确认/撤回**。
 
+📦 仓库：<https://github.com/wyt235/dsh-diff-viewer>
+
 ## 特性
 
 - **后处理捕获**：监听 `tools/result`（edit/write），读返回值 `before` 作基线，零拦截零阻塞
