@@ -10,7 +10,7 @@ DSH 正式 bundle 插件：**按会话隔离**跟踪各会话 AI 通过 edit/wri
 - **居中模态弹窗**：点文件行弹出（shell.overlay 框架层，脱出会话列），点遮罩空白 / Esc / × 关闭
 - **确认/回退**：单文件与全局两档；回退按记录自身 cwd 直接写盘（宿主身份 node fs，无沙箱限制），新建文件删除
 - **插件独立配置**（Settings 服务 + `settings.section` 设置面板）：**忽略换行符变化**（CRLF / LF 视为相同）——开启后比较前剥除 `\r`，仅换行符差异的文件不再显示为改动，内容差异照常呈现；即时生效、持久化（dsh-settings-file）
-- **诊断条**：rev/results/captured/skipped/foreign/sess/root/errors/lfIgnored 一目了然
+- **诊断条**：rev/results/captured/skipped/foreign/sess/root/errors/lfIgnored/unchanged 一目了然
 
 ## 安装
 

@@ -38,7 +38,7 @@ interface Rec {
 }
 
 const record = new Map<string, Rec>()
-const debug = { rev: 0, results: 0, captured: 0, skipped: 0, foreign: 0, root: '', errors: 0, lastError: '', lfIgnored: 0 }
+const debug = { rev: 0, results: 0, captured: 0, skipped: 0, foreign: 0, root: '', errors: 0, lastError: '', lfIgnored: 0, unchanged: 0 }
 const boundSessions = new Set<string>()
 const bump = (): void => { debug.rev++ }
 
@@ -173,9 +173,10 @@ async function buildState(sessionId: string): Promise<unknown> {
         else if (op.t === 'del') { removed++; unified.push({ oldN: op.oldN, newN: null, text: op.text, type: 'del' }) }
         else { unified.push({ oldN: op.oldN, newN: op.newN, text: op.text, type: 'ctx' }) }
       }
-      // 忽略换行符开启时：归一化后零增删 = 仅换行符（或无实质）变化 → 整文件跳过，不算改动
-      if (optIgnoreLF && added === 0 && removed === 0) {
-        debug.lfIgnored++
+      // 零增删 = 内容与基线完全相同（测试回环 / 被外部工具还原）——不是改动，整文件跳过，不出现在面板
+      if (added === 0 && removed === 0) {
+        if (optIgnoreLF) debug.lfIgnored++
+        else debug.unchanged++
         continue
       }
       files.push({ rel: entry.rel, status: 'modified', added, removed, diff: null, full: { unified } })

@@ -351,7 +351,7 @@ function ReviewDock(props: DockProps) {
       msg ? createElement('span', { className: 'airev-msg' }, msg) : null
     ),
     dbg ? createElement('div', { className: 'airev-debug' },
-      'debug: rev=' + dbg.rev + ' results=' + dbg.results + ' captured=' + dbg.captured + ' skipped=' + dbg.skipped + ' foreign=' + (dbg.foreign || 0) + ' sess=' + (dbg.bound || 0) + ' root=' + dbg.root + (dbg.errors ? ' errors=' + dbg.errors + ' last=' + dbg.lastError : '')
+      'debug: rev=' + dbg.rev + ' results=' + dbg.results + ' captured=' + dbg.captured + ' skipped=' + dbg.skipped + ' foreign=' + (dbg.foreign || 0) + ' sess=' + (dbg.bound || 0) + ' root=' + dbg.root + ' lfIgnored=' + (dbg.lfIgnored || 0) + ' unchanged=' + (dbg.unchanged || 0) + (dbg.errors ? ' errors=' + dbg.errors + ' last=' + dbg.lastError : '')
     ) : null,
     open && total > 0 ? createElement('div', { className: 'airev-panel' },
       files.map((f) => createElement('div', { key: f.rel, className: 'airev-file' },
