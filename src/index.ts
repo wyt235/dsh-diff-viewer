@@ -38,9 +38,20 @@ interface Rec {
 }
 
 const record = new Map<string, Rec>()
-const debug = { rev: 0, results: 0, captured: 0, skipped: 0, foreign: 0, root: '', errors: 0, lastError: '' }
+const debug = { rev: 0, results: 0, captured: 0, skipped: 0, foreign: 0, root: '', errors: 0, lastError: '', lfIgnored: 0 }
 const boundSessions = new Set<string>()
 const bump = (): void => { debug.rev++ }
+
+// ── 设置：忽略换行符变化（CRLF vs LF）──
+// 运行时真值为 optIgnoreLF（buildState 直接读取）；Settings 服务（若有）负责持久化，
+// watch 外部改动同步回内存。无 Settings 服务时退化为纯内存开关。
+interface SettingsScopeLike {
+  get(): { ignoreLineEndings?: boolean }
+  watch(cb: (next: { ignoreLineEndings?: boolean }) => void): () => void
+  update(patch: Record<string, unknown>): Promise<void>
+}
+let optIgnoreLF = false
+let settingsScope: SettingsScopeLike | null = null
 
 const normPath = (p: string): string => String(p).replace(/\\/g, '/')
 const keyOf = (abs: string): string => normPath(abs).toLowerCase()
@@ -144,6 +155,12 @@ async function buildState(sessionId: string): Promise<unknown> {
     }
     const a = (entry.baseline || '').split('\n').slice(0, -1)
     const b = cur.split('\n').slice(0, -1)
+    // 设置项「忽略换行符变化」：比较前把 \r 全部剥掉（CRLF/LF 视为相同），
+    // 仅换行符差异的文件直接跳过（不算改动），内容差异则只显示非换行符部分
+    if (optIgnoreLF) {
+      for (let i = 0; i < a.length; i++) a[i] = a[i].replace(/\r/g, '')
+      for (let i = 0; i < b.length; i++) b[i] = b[i].replace(/\r/g, '')
+    }
     const ops = diffFull(a, b)
     if (ops === null || a.length + b.length > MAX_FULL_LINES) {
       files.push({ rel: entry.rel, status: 'modified', added: -1, removed: -1, diff: null, full: null })
@@ -156,13 +173,18 @@ async function buildState(sessionId: string): Promise<unknown> {
         else if (op.t === 'del') { removed++; unified.push({ oldN: op.oldN, newN: null, text: op.text, type: 'del' }) }
         else { unified.push({ oldN: op.oldN, newN: op.newN, text: op.text, type: 'ctx' }) }
       }
+      // 忽略换行符开启时：归一化后零增删 = 仅换行符（或无实质）变化 → 整文件跳过，不算改动
+      if (optIgnoreLF && added === 0 && removed === 0) {
+        debug.lfIgnored++
+        continue
+      }
       files.push({ rel: entry.rel, status: 'modified', added, removed, diff: null, full: { unified } })
     }
   }
   files.sort((x: any, y: any) => x.rel.localeCompare(y.rel))
   debug.errors = errors.length
   debug.lastError = errors[0] || ''
-  return { files, total: files.length, debug: { ...debug, bound: boundSessions.size } }
+  return { files, total: files.length, debug: { ...debug, bound: boundSessions.size }, settings: { ignoreLineEndings: optIgnoreLF } }
 }
 
 async function revertOne(entry: Rec): Promise<string | null> {
@@ -203,6 +225,29 @@ type AppContext = Context & {
 }
 
 export function apply(ctx: AppContext): void {
+  // ── 插件独立配置：Settings 服务（若有）──
+  // 命名空间 diff-viewer（^[a-z][a-z0-9-]*$），schema 默认 ignoreLineEndings=false；
+  // 持久化由 dsh-settings-file 提供；watch 同步外部改动（多标签页 / 设置面板）回内存。
+  const settingsSvc = ctx.get('settings') as undefined | {
+    register(ns: string, schema: unknown, options?: unknown): SettingsScopeLike
+  }
+  if (settingsSvc) {
+    try {
+      const scope = settingsSvc.register('diff-viewer', z.object({
+        ignoreLineEndings: z.boolean().default(false),
+      }))
+      settingsScope = scope
+      optIgnoreLF = !!scope.get().ignoreLineEndings
+      scope.watch((next) => { optIgnoreLF = !!next.ignoreLineEndings })
+      console.log('[diff-viewer] settings namespace registered (ignoreLineEndings=' + String(optIgnoreLF) + ')')
+    } catch (e) {
+      console.warn('[diff-viewer] settings register failed, fallback to in-memory toggle', e)
+      settingsScope = null
+    }
+  } else {
+    console.log('[diff-viewer] no settings service, in-memory toggle only')
+  }
+
   ctx.on('tools/result' as any, (exec: any, result: any) => {
     if (!exec || !result || result.isError) return
     if (exec.name !== 'edit' && exec.name !== 'write') return
@@ -280,6 +325,17 @@ export function apply(ctx: AppContext): void {
         record.delete(hit.key)
         bump()
         return { ok: !err, failed: err ? [err] : [] }
+      }
+      case 'settings.get':
+        return { ok: true, ignoreLineEndings: optIgnoreLF, persisted: settingsScope !== null }
+      case 'settings.set': {
+        const v = payload && typeof payload.ignoreLineEndings === 'boolean' ? payload.ignoreLineEndings : false
+        optIgnoreLF = v
+        if (settingsScope) {
+          try { await settingsScope.update({ ignoreLineEndings: v }) } catch (e) { console.warn('[diff-viewer] settings persist failed', e) }
+        }
+        bump()
+        return { ok: true, ignoreLineEndings: optIgnoreLF }
       }
       default:
         return { ok: false, error: 'unknown method: ' + method }

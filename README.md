@@ -2,8 +2,6 @@
 
 DSH 正式 bundle 插件：**按会话隔离**跟踪各会话 AI 通过 edit/write 工具对工作区的文件改动，提供**文件级聚合 diff**（基线 vs 当前，LCS 行级）与一键**确认/撤回**。
 
-📦 仓库：<https://github.com/wyt235/dsh-diff-viewer>
-
 ## 特性
 
 - **后处理捕获**：监听 `tools/result`（edit/write），读返回值 `before` 作基线，零拦截零阻塞
@@ -11,7 +9,8 @@ DSH 正式 bundle 插件：**按会话隔离**跟踪各会话 AI 通过 edit/wri
 - **聚合 diff**：同一文件改 N 次只呈现最终增删；长上下文自动折叠、↑↓ 变更块跳转、空白差异可见化（␍/·/→/空行占位 + 「仅空白差异」徽标）
 - **居中模态弹窗**：点文件行弹出（shell.overlay 框架层，脱出会话列），点遮罩空白 / Esc / × 关闭
 - **确认/回退**：单文件与全局两档；回退按记录自身 cwd 直接写盘（宿主身份 node fs，无沙箱限制），新建文件删除
-- **诊断条**：rev/results/captured/skipped/foreign/sess/root/errors 一目了然
+- **插件独立配置**（Settings 服务 + `settings.section` 设置面板）：**忽略换行符变化**（CRLF / LF 视为相同）——开启后比较前剥除 `\r`，仅换行符差异的文件不再显示为改动，内容差异照常呈现；即时生效、持久化（dsh-settings-file）
+- **诊断条**：rev/results/captured/skipped/foreign/sess/root/errors/lfIgnored 一目了然
 
 ## 安装
 
@@ -71,6 +70,13 @@ dev_inject_plugin  F:\DeepSeekHarnessPlugins\diff-viewer
 | `confirm-file` | `{rel, sessionId}` | 接受单文件 |
 | `revert-file` | `{rel, sessionId}` | 回退单文件 |
 | `poll` | `{sessionId}` | rev + total（备用） |
+| `settings.get` | `{}` | `{ ignoreLineEndings, persisted }` |
+| `settings.set` | `{ignoreLineEndings}` | 更新开关（Settings 服务持久化），返回新值 |
+
+## 设置
+
+打开 DSH **设置 → Diff Viewer**，勾选「忽略换行符变化（CRLF / LF 视为相同）」即时生效。
+数据经 `ctx.settings`（dsh-settings-file）持久化；host 无 Settings 服务时退化为内存开关。
 
 ## 边界
 

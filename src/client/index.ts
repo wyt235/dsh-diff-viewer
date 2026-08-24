@@ -31,7 +31,8 @@ interface FileState {
 interface StateResult {
   files: FileState[]
   total: number
-  debug: { rev: number; results: number; captured: number; skipped: number; foreign: number; root: string; errors: number; lastError: string; bound: number }
+  debug: { rev: number; results: number; captured: number; skipped: number; foreign: number; root: string; errors: number; lastError: string; bound: number; lfIgnored?: number }
+  settings?: { ignoreLineEndings?: boolean }
 }
 
 async function call<T>(method: string, payload: Record<string, unknown>): Promise<T> {
@@ -233,6 +234,40 @@ function OverlayHost() {
   return createElement(Drawer, { file, onClose: modalClose })
 }
 
+// ─── 设置面板（settings.section）───
+// 走 /diff-viewer/api settings.get/set，host 侧经 Settings 服务持久化；
+// 开关即改即生效（host buildState 实时读取，下一次拉取即按新值出 diff）。
+function SettingsSection() {
+  const [on, setOn] = useState<boolean | null>(null)
+  const [busy, setBusy] = useState(false)
+  useEffect(() => {
+    call<any>('settings.get', {}).then((r) => {
+      if (r && typeof r.ignoreLineEndings === 'boolean') setOn(r.ignoreLineEndings)
+    }).catch(() => {})
+  }, [])
+  const toggle = (v: boolean): void => {
+    setBusy(true)
+    setOn(v) // 乐观更新
+    call<any>('settings.set', { ignoreLineEndings: v }).then((r) => {
+      if (r && typeof r.ignoreLineEndings === 'boolean') setOn(r.ignoreLineEndings)
+    }).catch(() => setOn(!v)).finally(() => setBusy(false))
+  }
+  return createElement('div', { style: { display: 'flex', flexDirection: 'column', gap: '8px', padding: '4px 0' } },
+    createElement('label', { style: { display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: '13px' } },
+      createElement('input', {
+        type: 'checkbox',
+        checked: on === true,
+        disabled: busy || on === null,
+        onChange: (e: any) => toggle(Boolean(e.target.checked)),
+      }),
+      createElement('span', null, '忽略换行符变化（CRLF / LF 视为相同）')
+    ),
+    createElement('div', { style: { color: 'var(--dsw-alias-label-secondary, rgba(127,127,127,.8))', fontSize: '12px' } },
+      '开启后：仅换行符差异的文件不再显示为改动，内容差异照常呈现（即时生效）。'
+    )
+  )
+}
+
 interface DockProps {
   sessionId?: string
   session?: { nodes?: unknown[]; running?: boolean } | null
@@ -356,5 +391,9 @@ export function apply(ctx: ClientContext): void {
   ctx.slots.inject('shell.overlay', () =>
     ctx.slots.register({ name: 'shell.overlay', id: 'diff-viewer-modal', order: 10, label: 'Diff 详情' }, OverlayHost as any),
     'diff-viewer: modal',
+  )
+  ctx.slots.inject('settings.section', () =>
+    ctx.slots.register({ name: 'settings.section', id: 'diff-viewer', order: 50, label: () => 'Diff Viewer' }, SettingsSection as any),
+    'diff-viewer: settings section',
   )
 }
